@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html xmlns:th="http://thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>AI Resume Screening System</title>
+    <link href="https://jsdelivr.net" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            background-color: #0B0F19;
+            color: #E2E8F0;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            display: flex;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .sidebar {
+            width: 260px;
+            flex-shrink: 0;
+            background-color: #111827;
+            border-right: 1px solid #1F2937;
+            padding: 24px 18px;
+        }
+        .main-content {
+            flex-grow: 1;
+            width: calc(100% - 260px);
+            padding: 32px 36px;
+        }
+        .nav-link {
+            color: #CBD5E1;
+            padding: 11px 15px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: block;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .nav-link:hover, .nav-link.active {
+            background-color: #1E293B;
+            color: #A78BFA;
+            border-left: 4px solid #8B5CF6;
+        }
+        .metric-card {
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        .metric-val { color: #8B5CF6; font-size: 2rem; font-weight: 700; }
+        .btn-purple {
+            background: linear-gradient(90deg, #6366F1 0%, #8B5CF6 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 24px;
+            font-weight: 600;
+        }
+        .btn-purple:hover { opacity: 0.9; color: white; }
+        .form-control { background-color: #1E293B; color: #F8FAFC; border: 1px solid #334155; }
+        .form-control:focus { background-color: #1E293B; color: #F8FAFC; border-color: #8B5CF6; box-shadow: none; }
+        .custom-table { background-color: #1E293B; color: #F8FAFC; border: 1px solid #475569; width: 100%; border-collapse: collapse; }
+        .custom-table th { background-color: #0F172A !important; color: #A78BFA !important; border: 1px solid #475569 !important; padding: 12px; }
+        .custom-table td { background-color: #1E293B !important; color: #E2E8F0 !important; border: 1px solid #475569 !important; padding: 10px 12px; }
+        .chart-card {
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 22px;
+        }
+    </style>
+</head>
+<body th:with="currentTab=${activeTab != null ? activeTab : 'dashboard'}">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+        <h4 class="text-white mb-3">🎯 AI Recruiter Pro</h4>
+        <hr class="border-secondary">
+        <a href="/?tab=dashboard" th:classappend="${currentTab == 'dashboard'} ? 'active'" class="nav-link">📊 Dashboard</a>
+        <a href="/?tab=upload" th:classappend="${currentTab == 'upload'} ? 'active'" class="nav-link">📂 Upload Resumes</a>
+        <a href="/?tab=jd" th:classappend="${currentTab == 'jd'} ? 'active'" class="nav-link">📝 Job Description</a>
+        <a href="/?tab=ranking" th:classappend="${currentTab == 'ranking'} ? 'active'" class="nav-link">🏆 Candidate Ranking</a>
+        <a href="/?tab=analytics" th:classappend="${currentTab == 'analytics'} ? 'active'" class="nav-link">📈 Analytics</a>
+        <a href="/?tab=history" th:classappend="${currentTab == 'history'} ? 'active'" class="nav-link">📜 Screening History</a>
+        <hr class="border-secondary">
+        <small class="text-secondary">SQLite Database Active ✅</small>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+
+        <div th:if="${msg}" class="alert alert-success bg-dark text-success border-success" th:text="${msg}"></div>
+        <div th:if="${err}" class="alert alert-danger bg-dark text-danger border-danger" th:text="${err}"></div>
+
+        <!-- TAB 1: DASHBOARD -->
+        <div th:if="${currentTab == 'dashboard'}">
+            <h2>📊 Executive HR Dashboard</h2>
+            <p class="text-secondary">Overview of your recruitment database and AI screening metrics.</p>
+            <div class="row g-3 my-3">
+                <div class="col-md-4"><div class="metric-card"><div>Saved Resumes in DB</div><div class="metric-val" th:text="${resumes != null ? resumes.size() : 0}">0</div></div></div>
+                <div class="col-md-4"><div class="metric-card"><div>Jobs Screened (All-Time)</div><div class="metric-val" th:text="${uniqueJobs != null ? uniqueJobs : 0}">0</div></div></div>
+                <div class="col-md-4"><div class="metric-card"><div>All-Time Highest Match</div><div class="metric-val" th:text="${(topScore != null ? topScore : 0.0) + '%'}">0.0%</div></div></div>
+            </div>
+        </div>
+
+        <!-- TAB 2: UPLOAD RESUMES -->
+        <div th:if="${currentTab == 'upload'}">
+            <h2>📂 Upload & Manage Resumes</h2>
+            <form action="/upload-resumes" method="post" enctype="multipart/form-data" class="mb-4">
+                <input type="file" name="files" class="form-control mb-3" accept=".pdf,.docx" multiple required>
+                <button type="submit" class="btn btn-purple">Process & Save to Database</button>
+            </form>
+            <div th:if="${resumes != null and !resumes.empty}" class="table-responsive">
+                <table class="table table-bordered custom-table align-middle">
+                    <thead><tr><th>#</th><th>File Name</th><th>Email</th><th>Phone</th><th>Extracted Skills</th><th>Uploaded At</th></tr></thead>
+                    <tbody>
+                        <tr th:each="r, stat : ${resumes}">
+                            <td th:text="${stat.count}">1</td>
+                            <td class="fw-semibold text-info" th:text="${r['filename']}"></td>
+                            <td th:text="${r['email']}"></td>
+                            <td th:text="${r['phone']}"></td>
+                            <td th:text="${r['skills']}"></td>
+                            <td th:text="${r['uploaded_at']}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- TAB 3: JOB DESCRIPTION -->
+        <div th:if="${currentTab == 'jd'}">
+            <h2>📝 Target Job Description</h2>
+            <form action="/save-jd" method="post" class="mt-3">
+                <label class="form-label">Job Role / Position Title</label>
+                <input type="text" name="jobTitle" class="form-control mb-3" th:value="${jobTitle != null ? jobTitle : 'Software Engineer'}" required>
+                <label class="form-label">Job Description Text</label>
+                <textarea name="jobDescription" class="form-control mb-3" rows="10" th:text="${jobDescription}" required></textarea>
+                <button type="submit" class="btn btn-purple">Save Job Details</button>
+            </form>
+        </div>
+        <!-- TAB 4: CANDIDATE RANKING -->
+        <div th:if="${currentTab == 'ranking'}">
+            <h2 th:text="'🏆 Candidate Ranking: ' + ${jobTitle != null ? jobTitle : 'No Role Set'}"></h2>
+            <form action="/run-ranking" method="post" class="mb-4">
+                <button type="submit" class="btn btn-purple">⚡ Run AI Matching & Save Results</button>
+            </form>
+            <div th:if="${rankingList != null and !rankingList.empty}" class="table-responsive">
+                <table class="table table-bordered custom-table align-middle">
+                    <thead><tr><th>Rank</th><th>Candidate File</th><th>Fit Verdict</th><th>Match Score (%)</th><th>Skill %</th><th>Context %</th><th>Matched Skills</th><th>Missing Skills</th></tr></thead>
+                    <tbody>
+                        <tr th:each="r, stat : ${rankingList}">
+                            <td th:text="${stat.count}">1</td>
+                            <td class="fw-semibold" th:text="${r.candidateFile}"></td>
+                            <td th:text="${r.fitVerdict}"></td>
+                            <td class="text-info fw-bold" th:text="${r.matchScore + '%'}"></td>
+                            <td th:text="${r.skillMatch + '%'}"></td>
+                            <td th:text="${r.contextMatch + '%'}"></td>
+                            <td th:text="${r.matchedSkills}"></td>
+                            <td class="text-warning" th:text="${r.missingSkills}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+                <a href="/export-csv" class="btn btn-outline-light mt-3">📥 Download Current Report (CSV)</a>
+            </div>
+        </div>
+
+        <!-- TAB 5: ANALYTICS (PURE INLINE SVG BAR CHARTS) -->
+        <div th:if="${currentTab == 'analytics'}">
+            <h2>📈 Recruitment Analytics</h2>
+            <p class="text-secondary">Visual comparison of candidate match scores, skill alignment, and context similarity.</p>
+
+            <div th:if="${history == null or history.empty}" class="alert alert-warning bg-dark text-warning border-warning mt-3">
+                ⚠️ No screening data found! Go to <strong>Candidate Ranking</strong> and click <strong>Run AI Matching & Save Results</strong> first.
+            </div>
+
+            <div th:if="${history != null and !history.empty}" class="row g-4 mt-2">
+                <!-- Chart 1: Overall Match Score (%) -->
+                <div class="col-md-6">
+                    <div class="chart-card" style="height: auto;">
+                        <h5 class="mb-4 text-info">Overall Match Score (%)</h5>
+                        <div th:each="h : ${history}" class="mb-3">
+                            <div class="d-flex justify-content-between mb-1">
+                                <span class="fw-semibold" th:text="${h.candidateFile}">Candidate</span>
+                                <span class="text-info fw-bold" th:text="${h.matchScore + '%'}">0%</span>
+                            </div>
+                            <svg width="100%" height="24" style="background:#0F172A; border-radius:6px; border:1px solid #334155;">
+                                <rect x="0" y="0" th:attr="width=${h.matchScore + '%'}" height="24" fill="#8B5CF6" rx="5"></rect>
+                            </svg>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chart 2: Skill Match vs. Context Match -->
+                <div class="col-md-6">
+                    <div class="chart-card" style="height: auto;">
+                        <h5 class="mb-4 text-info">Skill Match (Indigo) vs. Context Match (Green)</h5>
+                        <div th:each="h : ${history}" class="mb-3">
+                            <div class="fw-semibold mb-1" th:text="${h.candidateFile}">Candidate</div>
+                            <div class="d-flex align-items-center mb-1">
+                                <small class="me-2" style="width: 75px;">Skills:</small>
+                                <svg width="100%" height="16" style="background:#0F172A; border-radius:4px; border:1px solid #334155;">
+                                    <rect x="0" y="0" th:attr="width=${h.skillMatch + '%'}" height="16" fill="#6366F1" rx="4"></rect>
+                                </svg>
+                                <small class="ms-2 fw-bold" style="width: 55px;" th:text="${h.skillMatch + '%'}">0%</small>
+                            </div>
+                            <div class="d-flex align-items-center">
+                                <small class="me-2" style="width: 75px;">Context:</small>
+                                <svg width="100%" height="16" style="background:#0F172A; border-radius:4px; border:1px solid #334155;">
+                                    <rect x="0" y="0" th:attr="width=${h.contextMatch + '%'}" height="16" fill="#10B981" rx="4"></rect>
+                                </svg>
+                                <small class="ms-2 fw-bold" style="width: 55px;" th:text="${h.contextMatch + '%'}">0%</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 6: SCREENING HISTORY -->
+        <div th:if="${currentTab == 'history'}">
+            <h2>📜 Past Screening Records</h2>
+            <div th:if="${history == null or history.empty}" class="alert alert-warning bg-dark text-warning border-warning mt-3">
+                ⚠️ No records saved yet. Go to <strong>Candidate Ranking</strong> and click <strong>Run AI Matching & Save Results</strong>.
+            </div>
+            <div th:if="${history != null and !history.empty}" class="table-responsive mt-3">
+                <table class="table table-bordered custom-table align-middle">
+                    <thead><tr><th>Date</th><th>Job Role</th><th>Candidate</th><th>Verdict</th><th>Score</th><th>Skill %</th><th>Context %</th><th>Matched</th><th>Missing</th></tr></thead>
+                    <tbody>
+                        <tr th:each="h : ${history}">
+                            <td th:text="${h.screenedAt != null ? h.screenedAt : 'Just Now'}"></td>
+                            <td class="text-info" th:text="${h.jobTitle}"></td>
+                            <td class="fw-semibold" th:text="${h.candidateFile}"></td>
+                            <td th:text="${h.fitVerdict}"></td>
+                            <td class="fw-bold" th:text="${h.matchScore + '%'}"></td>
+                            <td th:text="${h.skillMatch + '%'}"></td>
+                            <td th:text="${h.contextMatch + '%'}"></td>
+                            <td th:text="${h.matchedSkills}"></td>
+                            <td class="text-warning" th:text="${h.missingSkills}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-3">
+                <a href="/export-csv" class="btn btn-purple me-2">📥 Export History (CSV)</a>
+                <form action="/clear-db" method="post" class="d-inline">
+                    <button type="submit" class="btn btn-outline-danger">🗑️ Clear All Database Records</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</body>
+</html>
